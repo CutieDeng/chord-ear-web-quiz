@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>和弦听辨：大三 / 小三</title>
+<style>
+  :root { --bg:#16181d; --panel:#21242b; --fg:#e8e8ea; --dim:#9aa0aa; --ok:#3fb56b; --bad:#e0564f; --sel:#4f8cff; --chord:#f0b93a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, "PingFang SC", sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:1480px; margin:0 auto; padding:24px; }
+  h1 { font-size:22px; margin:0 0 16px; }
+  .panel { background:var(--panel); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; }
+  label { color:var(--dim); }
+  select, button { font:inherit; color:var(--fg); background:#2d313a; border:1px solid #3b404b; border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.primary { background:var(--sel); border-color:var(--sel); color:#fff; }
+  button.big { font-size:18px; padding:10px 22px; min-width:120px; }
+  button.chosen { outline:2px solid var(--sel); outline-offset:2px; }
+  #status { color:var(--dim); font-size:13px; }
+  #score { font-variant-numeric:tabular-nums; }
+  #msg { min-height:28px; font-size:17px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  #piano { position:relative; height:170px; user-select:none; margin-top:10px; }
+  .key { position:absolute; top:0; border:1px solid #111; border-radius:0 0 3px 3px; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; font-size:10px; padding-bottom:5px; }
+  .white { background:#f4f4f4; color:#666; height:170px; z-index:1; }
+  .black { background:#1b1b1b; color:#aaa; height:105px; z-index:2; }
+  .white.mid { color:#000; font-weight:700; box-shadow:inset 0 -4px 0 #4f8cff; }
+  .key.sel { background:var(--sel); color:#fff; }
+  .key.chord { background:var(--chord); color:#000; }
+  .key.root  { background:var(--ok); color:#fff; }
+  .key.wrong { background:var(--bad); color:#fff; }
+  kbd { background:#2d313a; border:1px solid #3b404b; border-radius:4px; padding:0 5px; font-size:12px; }
+  .hint { color:var(--dim); font-size:13px; }
+  .hidden { display:none !important; }
+  #quizInfo { font-variant-numeric:tabular-nums; font-size:16px; }
+  #result h2 { font-size:18px; margin:0 0 10px; }
+  #result table { border-collapse:collapse; margin:8px 0 14px; font-variant-numeric:tabular-nums; }
+  #result th, #result td { border-bottom:1px solid #3b404b; padding:4px 14px 4px 0; text-align:left; }
+  #result th { color:var(--dim); font-weight:normal; }
+  .big-num { font-size:28px; font-weight:700; margin-right:22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>和弦听辨：大三 / 小三</h1>
+
+  <div class="panel row">
+    <span><label>模式</label>
+      <select id="appMode">
+        <option value="practice">练习（可试音，逐题看答案）</option>
+        <option value="quiz">Quiz（限时计分）</option>
+      </select></span>
+    <span class="quizOnly"><label>题量</label>
+      <select id="quizCount">
+        <option value="auto">自动（低 30 / 高 15，约 5 分钟）</option>
+        <option value="10">10</option><option value="15">15</option><option value="20">20</option>
+        <option value="30">30</option><option value="50">50</option>
+      </select></span>
+    <span class="quizOnly"><label>每题可重播</label>
+      <select id="quizReplays">
+        <option value="0">0 次</option><option value="1" selected>1 次</option>
+        <option value="2">2 次</option><option value="inf">不限</option>
+      </select></span>
+    <span><label>输出</label> <select id="output"></select></span>
+    <span><label>播放方式</label>
+      <select id="mode">
+        <option value="block">柱式（直接同时发声）</option>
+        <option value="arp">先分解，再柱式</option>
+      </select></span>
+    <span><label>难度</label>
+      <select id="level">
+        <option value="easy">低：判断大三 / 小三</option>
+        <option value="hard">高：大小三 + 在钢琴上找根音</option>
+      </select></span>
+    <span><label>转位</label>
+      <select id="inversion">
+        <option value="auto">自动（高难度开启）</option>
+        <option value="off">只用原位</option>
+        <option value="on">随机转位</option>
+      </select></span>
+    <span id="status"></span>
+  </div>
+
+  <div class="panel row">
+    <span><label>音域</label>
+      <select id="range">
+        <option value="auto">自动（低难度=常见八度，高难度=扩展）</option>
+        <option value="common">只在常见八度</option>
+        <option value="wide">扩展（按权重跳出常见八度）</option>
+      </select></span>
+    <span><label>常见八度（根音所在）</label>
+      <select id="homeOct">
+        <option value="2">C2–B2</option>
+        <option value="3" selected>C3–B3</option>
+        <option value="4">C4–B4</option>
+      </select></span>
+    <span class="wideOnly"><label>留在常见八度</label>
+      <input type="range" id="stay" min="50" max="95" step="5" value="70"> <b id="stayVal"></b></span>
+    <span class="wideOnly"><label>跳出范围</label>
+      <select id="span">
+        <option value="1">±1 八度</option>
+        <option value="2" selected>±2 八度</option>
+        <option value="3">±3 八度</option>
+      </select></span>
+    <div id="dist" class="hint" style="flex-basis:100%"></div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <button id="btnNew" class="primary big">出题 <kbd>Enter</kbd></button>
+      <button id="btnReplay" class="big" disabled>重播 <kbd>Space</kbd></button>
+      <button id="btnAbort" class="big hidden">放弃本轮</button>
+      <span id="quizInfo" class="hidden"></span>
+      <span style="flex:1"></span>
+      <span id="score"></span>
+      <button id="btnReset">清零</button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="result"></div>
+
+  <div class="panel">
+    <div class="row">
+      <button id="btnMaj" class="big" disabled>大三 <kbd>1</kbd></button>
+      <button id="btnMin" class="big" disabled>小三 <kbd>2</kbd></button>
+      <span id="rootPick" class="hint hidden">根音：<b id="rootName">（点钢琴键或在 MIDI 键盘上弹）</b></span>
+      <button id="btnSubmit" class="primary big hidden" disabled>提交 <kbd>Enter</kbd></button>
+    </div>
+    <div id="msg"></div>
+    <div id="piano"></div>
+    <div class="hint" id="pianoHint"></div>
+  </div>
+</main>
+
+<script>
+const NAMES = ['C','C♯/D♭','D','D♯/E♭','E','F','F♯/G♭','G','G♯/A♭','A','A♯/B♭','B'];
+const SHARP = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const noteLabel = n => SHARP[n % 12] + (Math.floor(n / 12) - 1);
+// 按调性拼写：根音取该大调 / 小调的常用写法（升降号不超过 6 个），三音、五音按字母隔一个推出
+const MAJ_ROOT = ['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const MIN_ROOT = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
+const LETTERS = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11], ACC = { '-2':'𝄫', '-1':'♭', 0:'', 1:'♯', 2:'𝄪' };
+const rootSpelling = c => (c.quality === 'maj' ? MAJ_ROOT : MIN_ROOT)[c.root];
+function spellNote(c, n) {
+  const L = LETTERS.indexOf(rootSpelling(c)[0]);
+  const deg = { 0:0, 3:2, 4:2, 7:4 }[((n - c.root) % 12 + 12) % 12];   // 根音 / 三音 / 五音 → 字母偏移
+  const li = (L + deg) % 7, acc = ((n % 12 - NAT[li]) % 12 + 18) % 12 - 6;
+  return LETTERS[li] + ACC[acc] + (Math.floor((n - acc) / 12) - 1);   // 八度按字母算：B♯4 = MIDI 72
+}
+const spellChord = c => c.notes.map(n => spellNote(c, n)).join(' ');
+const LOW = 21, HIGH = 108;              // 钢琴显示范围 A0–C8（88 键）
+const VEL = 90, CH = 0;                  // 力度、MIDI 通道 1
+const $ = id => document.getElementById(id);
+
+let midi = null, out = null, audio = null;
+let q = null;            // 当前题目 {root, quality, inv, notes}
+let answered = false;
+let pick = { quality:null, root:null };
+let quiz = null;         // Quiz 进行中的状态
+let stats = JSON.parse(localStorage.getItem('chordStats') || '{"ok":0,"all":0,"streak":0}');
+
+/* ---------- 输出：Web MIDI 或浏览器内置音色 ---------- */
+function setStatus(t) { $('status').textContent = t; }
+
+async function initMIDI() {
+  if (!navigator.requestMIDIAccess) { setStatus('此浏览器不支持 Web MIDI（请用 Chrome），已切到内置音色'); fillOutputs(); return; }
+  try {
+    midi = await navigator.requestMIDIAccess();
+    midi.onstatechange = () => { fillOutputs(); bindInputs(); };
+    fillOutputs(); bindInputs();
+  } catch (e) { fillOutputs(); setStatus('MIDI 权限未授予，暂用内置音色：' + e.message); }
+}
+
+function fillOutputs() {
+  const sel = $('output'), prev = sel.value;
+  sel.innerHTML = '';
+  const outs = midi ? [...midi.outputs.values()] : [];
+  for (const o of outs) sel.add(new Option(o.name, o.id));
+  sel.add(new Option('浏览器内置音色（不经过 Logic）', 'webaudio'));
+  const logic = outs.find(o => /logic/i.test(o.name));
+  sel.value = [...sel.options].some(o => o.value === prev) ? prev : (logic ? logic.id : (outs[0]?.id || 'webaudio'));
+  pickOutput();
+}
+function pickOutput() {
+  allOff();                                     // 先在旧输出上关掉所有音，再切换
+  const v = $('output').value;
+  out = (v === 'webaudio' || !midi) ? null : midi.outputs.get(v);
+  setStatus(out ? '已连接：' + out.name : (midi && !midi.outputs.size ? '未发现 MIDI 输出，请先打开 Logic Pro' : '使用内置音色'));
+}
+
+// MIDI 键盘输入：选根音（不回送到输出，避免重复发声）
+function bindInputs() {
+  if (!midi) return;
+  for (const inp of midi.inputs.values()) {
+    inp.onmidimessage = /logic/i.test(inp.name) ? null : e => {
+      const [st, note, vel] = e.data;
+      if ((st & 0xf0) === 0x90 && vel > 0) choosePitch(note, false);
+    };
+  }
+}
+
+/* 播放调度
+ * 不用 out.send(data, 时间戳) 预约未来事件：Chrome 未实现 MIDIOutput.clear()，预约后无法撤回，
+ * 重播或切题时旧的 note-on / note-off 仍会到点发出，造成串音和截断。
+ * 改为页面自己用 setTimeout 调度、到点立即发送；allOff() 取消全部待发事件并关掉正在发声的音。
+ * sounding 按音高计数：同一音高被多处同时按住时（例如和弦音与试音重叠），最后一个松开才发 note-off。 */
+const timers = new Set(), sounding = new Map(), voices = new Map();
+function at(ms, fn) {
+  if (ms <= 0) return fn();
+  const id = setTimeout(() => { timers.delete(id); fn(); }, ms);
+  timers.add(id);
+}
+function rawOn(n) {
+  if (out) return out.send([0x90 | CH, n, VEL]);
+  audio = audio || new AudioContext();
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.value = 440 * 2 ** ((n - 69) / 12);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.01);
+  g.gain.setTargetAtTime(0.07, t + 0.01, 0.4);          // 衰减到持续电平
+  o.connect(g).connect(audio.destination); o.start(t);
+  voices.set(n, { o, g });
+}
+function rawOff(n) {
+  if (out) return out.send([0x80 | CH, n, 0]);
+  const v = voices.get(n); if (!v) return;
+  voices.delete(n);
+  const t = audio.currentTime;
+  v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t);
+  v.g.gain.linearRampToValueAtTime(0, t + 0.08); v.o.stop(t + 0.1);
+}
+function noteOn(n) {
+  const c = sounding.get(n) || 0;
+  if (c > 0) rawOff(n);                                 // 已在发声：重新触发
+  rawOn(n); sounding.set(n, c + 1);
+}
+function noteOff(n) {
+  const c = sounding.get(n) || 0;
+  if (c > 1) return sounding.set(n, c - 1);
+  if (c === 1) { sounding.delete(n); rawOff(n); }
+}
+function sendNote(note, start, dur) {                   // start/dur 单位 ms，相对现在
+  at(start, () => { noteOn(note); at(dur, () => noteOff(note)); });
+}
+function allOff() {
+  for (const id of timers) clearTimeout(id);
+  timers.clear();
+  for (const n of sounding.keys()) rawOff(n);
+  sounding.clear();
+  if (out) out.send([0xB0 | CH, 123, 0]);               // All Notes Off，兜底
+}
+
+/* ---------- 出题与播放 ---------- */
+function useInversions() {
+  const v = $('inversion').value;
+  return v === 'on' || (v === 'auto' && $('level').value === 'hard');
+}
+function useWide() {
+  const v = $('range').value;
+  return v === 'wide' || (v === 'auto' && $('level').value === 'hard');
+}
+// 根音八度的抽样权重：常见八度占 stay，其余按距离每远一个八度减半
+function octaveWeights() {
+  const home = +$('homeOct').value;
+  if (!useWide()) return [{ oct: home, w: 1 }];
+  const stay = $('stay').value / 100, span = +$('span').value, others = [];
+  for (let d = 1; d <= span; d++) for (const o of [home - d, home + d]) if (o >= 0 && o <= 7) others.push({ oct: o, w: 0.5 ** (d - 1) });
+  const sum = others.reduce((a, x) => a + x.w, 0);
+  return [{ oct: home, w: stay }, ...others.map(x => ({ oct: x.oct, w: (1 - stay) * x.w / sum }))]
+    .sort((a, b) => a.oct - b.oct);
+}
+function makeQuestion() {
+  const root = Math.floor(Math.random() * 12);
+  const quality = Math.random() < 0.5 ? 'maj' : 'min';
+  const inv = useInversions() ? Math.floor(Math.random() * 3) : 0;
+  let iv = quality === 'maj' ? [0, 4, 7] : [0, 3, 7];
+  for (let i = 0; i < inv; i++) iv[i] += 12;
+  iv.sort((a, b) => a - b);
+  // 按八度权重抽样；整个和弦必须落在 88 键内，越界的八度剔除后重新归一
+  const cands = octaveWeights()
+    .map(({ oct, w }) => ({ w, notes: iv.map(x => 12 * (oct + 1) + root + x) }))
+    .filter(c => c.notes[0] >= LOW && c.notes.at(-1) <= HIGH);
+  let r = Math.random() * cands.reduce((a, c) => a + c.w, 0), pickC = cands[0];
+  for (const c of cands) { if ((r -= c.w) < 0) { pickC = c; break; } }
+  const oct = Math.floor((pickC.notes.find(n => n % 12 === root) - (inv ? 12 : 0)) / 12) - 1;
+  return { root, quality, inv, oct, notes: pickC.notes };
+}
+function play(notes) {
+  allOff();
+  if ($('mode').value === 'arp') {
+    const step = 450;
+    notes.forEach((n, i) => sendNote(n, i * step, step * 0.95));
+    notes.forEach(n => sendNote(n, notes.length * step + 250, 1600));
+  } else {
+    notes.forEach(n => sendNote(n, 0, 1800));
+  }
+}
+
+function newQuestion() {
+  if (isQuiz()) return;                        // Quiz 模式只能通过「开始 Quiz」出题，不能换题
+  q = makeQuestion(); answered = false; pick = { quality:null, root:null };
+  $('msg').textContent = ''; $('msg').className = '';
+  clearKeys(); refreshUI(); play(q.notes);
+}
+function replay() {
+  if (!q) return;
+  if (quiz) { if (answered || quiz.replaysLeft <= 0) return; quiz.replaysLeft--; }
+  play(q.notes); refreshUI();
+}
+
+/* ---------- Quiz ---------- */
+const isQuiz = () => $('appMode').value === 'quiz';
+const quizTotal = () => $('quizCount').value === 'auto' ? (hard() ? 15 : 30) : +$('quizCount').value;
+const quizReplays = () => $('quizReplays').value === 'inf' ? Infinity : +$('quizReplays').value;
+const fmtTime = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+function startQuiz() {
+  $('result').classList.add('hidden');
+  quiz = { total: quizTotal(), results: [], start: performance.now(), hard: hard(), wide: useWide(), inv: useInversions(),
+           home: +$('homeOct').value, timer: setInterval(refreshUI, 250) };
+  nextQuizQuestion();
+}
+function nextQuizQuestion() {
+  q = makeQuestion(); answered = false; pick = { quality:null, root:null };
+  quiz.replaysLeft = quizReplays(); quiz.qStart = performance.now();
+  $('msg').textContent = ''; clearKeys(); refreshUI(); play(q.notes);
+}
+function recordQuiz(qOK, rOK) {
+  quiz.results.push({ q, pick: { ...pick }, qOK, rOK, ok: qOK && rOK, ms: performance.now() - quiz.qStart,
+                      replays: quizReplays() - quiz.replaysLeft });
+  $('msg').innerHTML = `<span class="hint">第 ${quiz.results.length} 题已记录</span>`;
+  refreshUI();
+  const z = quiz;                              // 防止放弃后立即重开时，旧定时器作用到新一轮
+  setTimeout(() => quiz === z && (quiz.results.length >= quiz.total ? finishQuiz() : nextQuizQuestion()), 700);
+}
+function stopQuiz() { if (!quiz) return; clearInterval(quiz.timer); allOff(); }
+function abortQuiz() {
+  stopQuiz(); quiz = null; q = null; answered = false; clearKeys();
+  $('msg').textContent = '本轮已放弃，不计成绩。'; refreshUI();
+}
+function finishQuiz() {
+  stopQuiz();
+  const z = quiz, rs = z.results, total = performance.now() - z.start;
+  quiz = null; q = null; answered = false; clearKeys(); $('msg').textContent = '';
+  const ok = rs.filter(r => r.ok).length, avg = rs.reduce((a, r) => a + r.ms, 0) / rs.length;
+  const hist = JSON.parse(localStorage.getItem('chordQuizHist') || '[]');
+  hist.unshift({ at: new Date().toLocaleString('zh-CN', { hour12: false }), level: z.hard ? '高' : '低', n: rs.length, ok, ms: total });
+  localStorage.setItem('chordQuizHist', JSON.stringify(hist.slice(0, 20)));
+
+  const pct = (a, b) => b ? (100 * a / b).toFixed(0) + '%' : '–';
+  const sec = ms => (ms / 1000).toFixed(1) + ' s';
+  const row = (label, sub, okf = r => r.ok) => {
+    const n = sub.length, k = sub.filter(okf).length, t = n ? sub.reduce((a, r) => a + r.ms, 0) / n : 0;
+    return `<tr><td>${label}</td><td>${k}/${n}</td><td>${pct(k, n)}</td><td>${n ? sec(t) : '–'}</td></tr>`;
+  };
+  let tbl = row('大三和弦', rs.filter(r => r.q.quality === 'maj'), r => r.qOK) + row('小三和弦', rs.filter(r => r.q.quality === 'min'), r => r.qOK);
+  if (z.hard) tbl += row('根音', rs, r => r.rOK);
+  if (z.inv) ['原位', '第一转位', '第二转位'].forEach((nm, i) => tbl += row(nm, rs.filter(r => r.q.inv === i)));
+  if (z.wide) { tbl += row(`常见八度 C${z.home}`, rs.filter(r => r.q.oct === z.home)); tbl += row('常见八度之外', rs.filter(r => r.q.oct !== z.home)); }
+
+  const qn = r => `${rootSpelling(r.q)} ${r.q.quality === 'maj' ? '大三' : '小三'}（${['原位', '第一转位', '第二转位'][r.q.inv]}，${spellChord(r.q)}）`;
+  const an = r => (r.pick.quality === 'maj' ? '大三' : '小三') + (z.hard ? '，根音 ' + NAMES[r.pick.root] : '');
+  const wrong = rs.map((r, i) => [r, i]).filter(([r]) => !r.ok)
+    .map(([r, i]) => `<tr><td>${i + 1}</td><td>${qn(r)}</td><td class="bad">${an(r)}</td><td>${sec(r.ms)}</td><td>${r.replays}</td></tr>`).join('');
+
+  $('result').innerHTML = `<h2>Quiz 结果（${z.hard ? '高' : '低'}难度，${rs.length} 题）</h2>
+    <div><span class="big-num ${ok === rs.length ? 'ok' : ''}">${ok}/${rs.length}（${pct(ok, rs.length)}）</span>
+    <span class="big-num">${fmtTime(total)}</span><span class="hint">平均每题 ${sec(avg)}（从开始播放计到作答）</span></div>
+    <table><tr><th>分类</th><th>正确</th><th>正确率</th><th>平均用时</th></tr>${tbl}</table>
+    ${wrong ? `<b>错题</b><table><tr><th>#</th><th>题目</th><th>你的回答</th><th>用时</th><th>重播</th></tr>${wrong}</table>` : '<p class="ok">全对。</p>'}
+    <b>最近记录</b><table><tr><th>时间</th><th>难度</th><th>成绩</th><th>用时</th></tr>${
+      hist.slice(0, 5).map(h => `<tr><td>${h.at}</td><td>${h.level}</td><td>${h.ok}/${h.n}</td><td>${fmtTime(h.ms)}</td></tr>`).join('')}</table>
+    <button class="primary big" onclick="startQuiz()">再来一轮 <kbd>Enter</kbd></button>`;
+  $('result').classList.remove('hidden');
+  refreshUI();
+}
+
+/* ---------- 作答 ---------- */
+const hard = () => $('level').value === 'hard';
+
+function chooseQuality(qual) {
+  if (!q || answered) return;
+  pick.quality = qual;
+  if (hard()) refreshUI(); else judge();
+}
+function choosePitch(note, sound = true) {
+  if (sound && !quiz) sendNote(note, 0, 700);  // Quiz 中点琴键只选中，不发声
+  if (!q || answered || !hard()) return;
+  pick.root = note % 12;
+  clearKeys();
+  keyEl(note)?.classList.add('sel');
+  refreshUI();
+}
+function judge() {
+  if (!q || answered) return;
+  if (hard() && (pick.quality === null || pick.root === null)) return;
+  answered = true;
+  const qOK = pick.quality === q.quality;
+  const rOK = !hard() || pick.root === q.root;
+  const ok = qOK && rOK;
+  if (quiz) return recordQuiz(qOK, rOK);       // Quiz：不显示对错，不计入练习统计
+  stats.all++; if (ok) { stats.ok++; stats.streak++; } else stats.streak = 0;
+  localStorage.setItem('chordStats', JSON.stringify(stats));
+
+  const qName = q.quality === 'maj' ? '大三' : '小三';
+  const invName = ['原位', '第一转位', '第二转位'][q.inv];
+  const rootNote = q.notes.find(n => n % 12 === q.root);
+  let detail = `答案：${rootSpelling(q)} ${qName}（${invName}，根音在 ${spellNote(q, rootNote)}，和弦 ${spellChord(q)}）。`;
+  if (hard()) detail += ` 性质${qOK ? '✓' : '✗'}　根音${rOK ? '✓' : '✗（你选了 ' + NAMES[pick.root] + '）'}`;
+  $('msg').innerHTML = `<span class="${ok ? 'ok' : 'bad'}">${ok ? '正确' : '错误'}</span>　${detail}`;
+
+  clearKeys();
+  q.notes.forEach(n => keyEl(n)?.classList.add(n % 12 === q.root ? 'root' : 'chord'));
+  if (hard() && !rOK) document.querySelectorAll('.key').forEach(k => { if (+k.dataset.note % 12 === pick.root && !q.notes.includes(+k.dataset.note)) k.classList.add('wrong'); });
+  refreshUI();
+}
+
+/* ---------- UI ---------- */
+function refreshUI() {
+  const active = q && !answered, h = hard();
+  const quizMode = isQuiz();
+  $('btnReplay').disabled = !q || (quiz && (answered || quiz.replaysLeft <= 0));
+  $('btnReplay').innerHTML = '重播' + (quiz && quiz.replaysLeft !== Infinity ? `（剩 ${quiz.replaysLeft}）` : '') + ' <kbd>Space</kbd>';
+  document.querySelectorAll('.quizOnly').forEach(e => e.classList.toggle('hidden', !quizMode));
+  $('btnAbort').classList.toggle('hidden', !quiz);
+  $('quizInfo').classList.toggle('hidden', !quiz);
+  if (quiz) $('quizInfo').textContent = `第 ${Math.min(quiz.results.length + 1, quiz.total)}/${quiz.total} 题　用时 ${fmtTime(performance.now() - quiz.start)}`;
+  $('score').classList.toggle('hidden', quizMode); $('btnReset').classList.toggle('hidden', quizMode);
+  for (const id of [...CFG, 'output']) $(id).disabled = !!quiz;   // Quiz 中锁定设置
+  $('pianoHint').textContent = quizMode
+    ? 'Quiz：点琴键只选中、不发声；答完不显示对错，自动进入下一题，结束后出报告。外接 MIDI 键盘若直连 Logic，按键仍会发声，网页无法拦截。'
+    : '点击琴键会通过当前输出发声，可用来试音。根音按音名判定，任意八度都算对。';
+  $('btnMaj').disabled = $('btnMin').disabled = !active;
+  $('btnMaj').classList.toggle('chosen', h && pick.quality === 'maj');
+  $('btnMin').classList.toggle('chosen', h && pick.quality === 'min');
+  $('rootPick').classList.toggle('hidden', !h);
+  $('btnSubmit').classList.toggle('hidden', !h);
+  $('btnSubmit').disabled = !(active && pick.quality !== null && pick.root !== null);
+  $('rootName').textContent = pick.root === null ? '（点钢琴键或在 MIDI 键盘上弹）' : NAMES[pick.root];
+  $('btnNew').classList.toggle('hidden', !!quiz);
+  $('btnNew').innerHTML = quizMode ? `开始 Quiz（${quizTotal()} 题） <kbd>Enter</kbd>`
+    : (q && !answered ? '换一题' : (q ? '下一题' : '出题')) + ' <kbd>' + (h && q && !answered ? 'N' : 'Enter') + '</kbd>';
+  document.querySelectorAll('.wideOnly').forEach(e => e.classList.toggle('hidden', !useWide()));
+  $('stayVal').textContent = $('stay').value + '%';
+  $('dist').textContent = '根音八度分布（越界的和弦会被剔除，边缘八度实际比例略低）：' +
+    octaveWeights().map(({ oct, w }) => `C${oct}–B${oct} ${(w * 100).toFixed(1)}%`).join('　');
+  const pct = stats.all ? Math.round(100 * stats.ok / stats.all) : 0;
+  $('score').textContent = `正确 ${stats.ok}/${stats.all}（${pct}%）　连对 ${stats.streak}`;
+}
+
+function buildPiano() {
+  const p = $('piano'); p.innerHTML = '';
+  const whites = []; for (let n = LOW; n <= HIGH; n++) if (![1,3,6,8,10].includes(n % 12)) whites.push(n);
+  const W = 100 / whites.length;
+  for (let n = LOW; n <= HIGH; n++) {
+    const black = [1,3,6,8,10].includes(n % 12);
+    const k = document.createElement('div');
+    k.className = 'key ' + (black ? 'black' : 'white');
+    k.dataset.note = n;
+    if (black) { const wi = whites.indexOf(n - 1); k.style.left = `calc(${(wi + 1) * W}% - ${W * 0.3}%)`; k.style.width = W * 0.6 + '%'; }
+    else { k.style.left = whites.indexOf(n) * W + '%'; k.style.width = W + '%'; if (n % 12 === 0) k.textContent = 'C' + (Math.floor(n / 12) - 1); if (n === 60) k.classList.add('mid'); }
+    k.onmousedown = () => choosePitch(n);
+    p.appendChild(k);
+  }
+}
+const keyEl = n => document.querySelector(`.key[data-note="${n}"]`);
+const clearKeys = () => document.querySelectorAll('.key').forEach(k => k.classList.remove('sel', 'chord', 'root', 'wrong'));
+
+$('output').onchange = pickOutput;
+const resetQ = () => { q = null; answered = false; clearKeys(); $('msg').textContent = ''; $('result').classList.add('hidden'); refreshUI(); };
+$('level').onchange = resetQ;
+$('appMode').onchange = resetQ;
+$('btnNew').onclick = () => isQuiz() ? startQuiz() : newQuestion();
+$('btnReplay').onclick = replay;
+$('btnAbort').onclick = abortQuiz;
+$('btnMaj').onclick = () => chooseQuality('maj');
+$('btnMin').onclick = () => chooseQuality('min');
+$('btnSubmit').onclick = judge;
+$('btnReset').onclick = () => { stats = { ok:0, all:0, streak:0 }; localStorage.setItem('chordStats', JSON.stringify(stats)); refreshUI(); };
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key;
+  if (k === ' ') { e.preventDefault(); replay(); }
+  else if (k === '1') chooseQuality('maj');
+  else if (k === '2') chooseQuality('min');
+  else if (k === 'n' || k === 'N') newQuestion();
+  else if (k === 'Enter') {
+    e.preventDefault();
+    if (q && !answered && hard()) judge();
+    else if (isQuiz()) { if (!quiz) startQuiz(); }
+    else if (!q || answered) newQuestion();
+  }
+});
+window.addEventListener('beforeunload', allOff);
+
+const CFG = ['appMode', 'quizCount', 'quizReplays', 'mode', 'level', 'inversion', 'range', 'homeOct', 'stay', 'span'];
+const saved = JSON.parse(localStorage.getItem('chordCfg') || '{}');
+for (const id of CFG) if (saved[id] !== undefined) $(id).value = saved[id];
+for (const id of CFG) $(id).addEventListener(id === 'stay' ? 'input' : 'change', () => {
+  localStorage.setItem('chordCfg', JSON.stringify(Object.fromEntries(CFG.map(i => [i, $(i).value]))));
+  refreshUI();
+});
+// 改完设置后交还焦点，否则 Enter/Space 快捷键会被下拉框或滑块吃掉
+for (const id of [...CFG, 'output']) $(id).addEventListener('change', e => e.target.blur());
+
+buildPiano(); refreshUI(); initMIDI();
+</script>
+</body>
+</html>
