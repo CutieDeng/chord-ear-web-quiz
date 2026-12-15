@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>和弦听辨：大三 / 小三</title>
+<title>听辨练习：功能听觉 / 和弦</title>
 <style>
   :root { --bg:#16181d; --panel:#21242b; --fg:#e8e8ea; --dim:#9aa0aa; --ok:#3fb56b; --bad:#e0564f; --sel:#4f8cff; --chord:#f0b93a; }
   * { box-sizing:border-box; }
@@ -44,9 +44,15 @@
 </head>
 <body>
 <main>
-  <h1>和弦听辨：大三 / 小三</h1>
+  <h1>听辨练习：功能听觉 / 和弦</h1>
 
   <div class="panel row">
+    <span><label>题型</label>
+      <select id="qtype">
+        <option value="degree">功能听觉：音级（先听终止式）</option>
+        <option value="func">功能听觉：和弦级数（先听终止式）</option>
+        <option value="chord">孤立和弦：大三 / 小三（无调性参照）</option>
+      </select></span>
     <span><label>模式</label>
       <select id="appMode">
         <option value="practice">练习（可试音，逐题看答案）</option>
@@ -54,7 +60,7 @@
       </select></span>
     <span class="quizOnly"><label>题量</label>
       <select id="quizCount">
-        <option value="auto">自动（低 30 / 高 15，约 5 分钟）</option>
+        <option value="auto">自动（约 5 分钟）</option>
         <option value="10">10</option><option value="15">15</option><option value="20">20</option>
         <option value="30">30</option><option value="50">50</option>
       </select></span>
@@ -64,26 +70,58 @@
         <option value="2">2 次</option><option value="inf">不限</option>
       </select></span>
     <span><label>输出</label> <select id="output"></select></span>
-    <span><label>播放方式</label>
+    <span class="notDegree"><label>播放方式</label>
       <select id="mode">
         <option value="block">柱式（直接同时发声）</option>
         <option value="arp">先分解，再柱式</option>
       </select></span>
-    <span><label>难度</label>
+    <span class="forChord"><label>难度</label>
       <select id="level">
         <option value="easy">低：判断大三 / 小三</option>
         <option value="hard">高：大小三 + 在钢琴上找根音</option>
       </select></span>
-    <span><label>转位</label>
+    <span class="notDegree"><label>转位</label>
       <select id="inversion">
-        <option value="auto">自动（高难度开启）</option>
+        <option value="auto">自动（孤立和弦高难度开启）</option>
         <option value="off">只用原位</option>
         <option value="on">随机转位</option>
       </select></span>
     <span id="status"></span>
   </div>
 
-  <div class="panel row">
+  <div class="panel row forFn">
+    <span><label>调</label>
+      <select id="keyMode">
+        <option value="r1">随机：每题换调</option>
+        <option value="r5">随机：每 5 题换调</option>
+        <option value="r10" selected>随机：每 10 题换调</option>
+        <option value="f0">固定 C</option><option value="f1">固定 D♭</option><option value="f2">固定 D</option>
+        <option value="f3">固定 E♭</option><option value="f4">固定 E</option><option value="f5">固定 F</option>
+        <option value="f6">固定 F♯</option><option value="f7">固定 G</option><option value="f8">固定 A♭</option>
+        <option value="f9">固定 A</option><option value="f10">固定 B♭</option><option value="f11">固定 B</option>
+      </select></span>
+    <span><label>终止式 I–IV–V–I</label>
+      <select id="cadence">
+        <option value="each">每题先播</option>
+        <option value="change">仅换调时播（按 C 重听）</option>
+      </select></span>
+    <span class="forDegree"><label>音级集合</label>
+      <select id="degPool">
+        <option value="135">1 3 5</option>
+        <option value="15">1 2 3 4 5</option>
+        <option value="dia" selected>1–7 自然音级</option>
+        <option value="chrom">12 个半音级</option>
+      </select></span>
+    <span class="forFunc"><label>和弦集合</label>
+      <select id="funcPool">
+        <option value="145">I IV V</option>
+        <option value="6" selected>I ii iii IV V vi</option>
+        <option value="7">全部 7 个（含 vii°）</option>
+      </select></span>
+    <span class="hint">答完（练习模式）会播放解决到主音的进行。</span>
+  </div>
+
+  <div class="panel row forChord">
     <span><label>音域</label>
       <select id="range">
         <option value="auto">自动（低难度=常见八度，高难度=扩展）</option>
@@ -111,6 +149,8 @@
     <div class="row">
       <button id="btnNew" class="primary big">出题 <kbd>Enter</kbd></button>
       <button id="btnReplay" class="big" disabled>重播 <kbd>Space</kbd></button>
+      <button id="btnCad" class="big forFn" disabled>终止式 <kbd>C</kbd></button>
+      <span id="keyInfo" class="forFn"></span>
       <button id="btnAbort" class="big hidden">放弃本轮</button>
       <span id="quizInfo" class="hidden"></span>
       <span style="flex:1"></span>
@@ -123,8 +163,7 @@
 
   <div class="panel">
     <div class="row">
-      <button id="btnMaj" class="big" disabled>大三 <kbd>1</kbd></button>
-      <button id="btnMin" class="big" disabled>小三 <kbd>2</kbd></button>
+      <span id="answers" class="row"></span>
       <span id="rootPick" class="hint hidden">根音：<b id="rootName">（点钢琴键或在 MIDI 键盘上弹）</b></span>
       <button id="btnSubmit" class="primary big hidden" disabled>提交 <kbd>Enter</kbd></button>
     </div>
@@ -143,21 +182,41 @@ const MAJ_ROOT = ['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'
 const MIN_ROOT = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
 const LETTERS = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11], ACC = { '-2':'𝄫', '-1':'♭', 0:'', 1:'♯', 2:'𝄪' };
 const rootSpelling = c => (c.quality === 'maj' ? MAJ_ROOT : MIN_ROOT)[c.root];
-function spellNote(c, n) {
-  const L = LETTERS.indexOf(rootSpelling(c)[0]);
-  const deg = { 0:0, 3:2, 4:2, 7:4 }[((n - c.root) % 12 + 12) % 12];   // 根音 / 三音 / 五音 → 字母偏移
-  const li = (L + deg) % 7, acc = ((n % 12 - NAT[li]) % 12 + 18) % 12 - 6;
+// 以 base（音名）为字母起点，向上数 letterOff 个字母，给 MIDI 音 n 拼写
+function spellRel(base, n, letterOff) {
+  const li = (LETTERS.indexOf(base[0]) + letterOff) % 7, acc = ((n % 12 - NAT[li]) % 12 + 18) % 12 - 6;
   return LETTERS[li] + ACC[acc] + (Math.floor((n - acc) / 12) - 1);   // 八度按字母算：B♯4 = MIDI 72
 }
+function spellNote(c, n) {
+  if (c.kind === 'degree') return spellRel(MAJ_ROOT[c.key], n, DEG_LET[((n - c.key) % 12 + 12) % 12]);
+  if (c.kind === 'func') return spellRel(MAJ_ROOT[c.key], n, SCALE.indexOf(((n - c.key) % 12 + 12) % 12));
+  return spellRel(rootSpelling(c), n, { 0:0, 3:2, 4:2, 7:4 }[((n - c.root) % 12 + 12) % 12]);   // 根音 / 三音 / 五音 → 字母偏移
+}
 const spellChord = c => c.notes.map(n => spellNote(c, n)).join(' ');
+
+/* 功能听觉：音级与和弦级数（大调） */
+const SCALE = [0, 2, 4, 5, 7, 9, 11];
+const DEG = ['1','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];               // 下标 = 距主音的半音数
+const SOLF = ['do','ra','re','me','mi','fa','fi','sol','le','la','te','ti'];
+const DEG_LET = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];                               // 音级 → 字母偏移
+const DEG_KEY = ['1','q','2','w','3','4','e','5','r','6','t','7'];                  // 快捷键
+const ROMAN = ['I','ii','iii','IV','V','vi','vii°'];
+// 解决路径（距主音的半音数）：1–4 级级进下行到 1，5–7 级级进上行到高八度 1
+const RESOLVE = [[0], [1,0], [2,0], [3,2,0], [4,2,0], [5,4,2,0], [6,7,9,11,12], [7,9,11,12],
+                 [8,7,5,4,2,0], [9,11,12], [10,11,12], [11,12]];
+const keyName = k => MAJ_ROOT[k] + ' 大调';
+const tonicMidi = k => 60 + (k + 6) % 12 - 6;                                       // 主音落在 F♯3–F4
+// I–IV–V–I，低音 + 三个上声部，上声部级进连接
+const CADENCE = [[-12, 0, 4, 7], [-7, 0, 5, 9], [-5, -1, 2, 7], [-12, 0, 4, 7]];
 const LOW = 21, HIGH = 108;              // 钢琴显示范围 A0–C8（88 键）
 const VEL = 90, CH = 0;                  // 力度、MIDI 通道 1
 const $ = id => document.getElementById(id);
 
 let midi = null, out = null, audio = null;
-let q = null;            // 当前题目 {root, quality, inv, notes}
+let q = null;            // 当前题目，kind = chord / degree / func；answer 为正确答案的字符串
 let answered = false;
-let pick = { quality:null, root:null };
+let pick = { ans:null, root:null };
+let keyState = { key:null, n:0 };   // 功能听觉的当前调和已出题数
 let quiz = null;         // Quiz 进行中的状态
 let stats = JSON.parse(localStorage.getItem('chordStats') || '{"ok":0,"all":0,"streak":0}');
 
@@ -284,47 +343,116 @@ function makeQuestion() {
   let r = Math.random() * cands.reduce((a, c) => a + c.w, 0), pickC = cands[0];
   for (const c of cands) { if ((r -= c.w) < 0) { pickC = c; break; } }
   const oct = Math.floor((pickC.notes.find(n => n % 12 === root) - (inv ? 12 : 0)) / 12) - 1;
-  return { root, quality, inv, oct, notes: pickC.notes };
+  return { kind: 'chord', root, quality, inv, oct, notes: pickC.notes, answer: quality };
 }
-function play(notes) {
-  allOff();
+const type = () => $('qtype').value;
+const isFn = () => type() !== 'chord';
+const degPool = () => ({ '135': [0, 4, 7], '15': [0, 2, 4, 5, 7], dia: SCALE, chrom: [...Array(12).keys()] })[$('degPool').value];
+const funcPool = () => ({ '145': [0, 3, 4], '6': [0, 1, 2, 3, 4, 5], '7': [0, 1, 2, 3, 4, 5, 6] })[$('funcPool').value];
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+// 取本题的调；换调时返回 true（换调必须先播终止式）
+function nextKey() {
+  const m = $('keyMode').value, prev = keyState.key;
+  let changed = false;
+  if (m[0] === 'f') { const k = +m.slice(1); if (prev !== k) { keyState = { key: k, n: 0 }; changed = true; } }
+  else if (prev === null || keyState.n >= +m.slice(1)) {
+    let k; do k = Math.floor(Math.random() * 12); while (k === prev);
+    keyState = { key: k, n: 0 }; changed = true;
+  }
+  keyState.n++;
+  return changed;
+}
+function makeFnQuestion() {
+  const changed = nextKey(), key = keyState.key, T = tonicMidi(key);
+  const cad = changed || $('cadence').value === 'each';
+  if (type() === 'degree') {
+    const s = rnd(degPool()), tonic = T - (Math.random() < 0.3 ? 12 : 0);   // 30% 落在主音下方的八度
+    return { kind: 'degree', key, deg: s, notes: [tonic + s], tonic, answer: String(s), cad, changed };
+  }
+  const i = rnd(funcPool()), inv = useInversions() ? Math.floor(Math.random() * 3) : 0;
+  const iv = [0, 2, 4].map(j => SCALE[(i + j) % 7] + 12 * Math.floor((i + j) / 7) - (SCALE[i] >= 7 ? 12 : 0));  // V vi vii° 放到主音下方
+  for (let k = 0; k < inv; k++) iv[k] += 12;
+  iv.sort((a, b) => a - b);
+  return { kind: 'func', key, idx: i, inv, notes: iv.map(x => T + x), root: (key + SCALE[i]) % 12, answer: String(i), cad, changed };
+}
+const makeAny = () => isFn() ? makeFnQuestion() : makeQuestion();
+
+// 终止式，返回结束时刻（ms，含与题目之间的空隙）
+function scheduleCadence(key, t0 = 0) {
+  const T = tonicMidi(key), step = 650;
+  CADENCE.forEach((ch, i) => ch.forEach(x => sendNote(T + x, t0 + i * step, i === 3 ? 1000 : step * 0.95)));
+  return t0 + 3 * step + 1000 + 600;
+}
+function playNotes(notes, t0 = 0) {
+  if (notes.length === 1) return sendNote(notes[0], t0, 1500);
   if ($('mode').value === 'arp') {
     const step = 450;
-    notes.forEach((n, i) => sendNote(n, i * step, step * 0.95));
-    notes.forEach(n => sendNote(n, notes.length * step + 250, 1600));
+    notes.forEach((n, i) => sendNote(n, t0 + i * step, step * 0.95));
+    notes.forEach(n => sendNote(n, t0 + notes.length * step + 250, 1600));
   } else {
-    notes.forEach(n => sendNote(n, 0, 1800));
+    notes.forEach(n => sendNote(n, t0, 1800));
   }
 }
+function play(withCadence) {
+  allOff();
+  playNotes(q.notes, withCadence && isFn() ? scheduleCadence(q.key) : 0);
+}
+function playCadence() {
+  const key = q?.key ?? keyState.key;
+  if (key === null || !isFn()) return;
+  allOff(); scheduleCadence(key);
+}
+// 答后解决：音级按 RESOLVE 级进到主音；和弦级数接主和弦
+function playResolution() {
+  allOff();
+  if (q.kind === 'degree') {
+    const path = RESOLVE[q.deg].map(x => q.tonic + x), step = 380;
+    path.forEach((n, i) => sendNote(n, i * step, i === path.length - 1 ? 1000 : step * 0.95));
+  } else if (q.kind === 'func') {
+    const T = tonicMidi(q.key);
+    q.notes.forEach(n => sendNote(n, 0, 850));
+    [-12, 0, 4, 7].forEach(x => sendNote(T + x, 900, 1300));
+  }
+}
+const resolutionText = c => c.kind === 'degree'
+  ? RESOLVE[c.deg].map(x => DEG[(x + 12) % 12]).join(' → ')
+  : ROMAN[c.idx] + ' → I';
 
 function newQuestion() {
   if (isQuiz()) return;                        // Quiz 模式只能通过「开始 Quiz」出题，不能换题
-  q = makeQuestion(); answered = false; pick = { quality:null, root:null };
+  q = makeAny(); answered = false; pick = { ans:null, root:null };
   $('msg').textContent = ''; $('msg').className = '';
-  clearKeys(); refreshUI(); play(q.notes);
+  clearKeys(); refreshUI(); play(q.cad);
 }
 function replay() {
   if (!q) return;
   if (quiz) { if (answered || quiz.replaysLeft <= 0) return; quiz.replaysLeft--; }
-  play(q.notes); refreshUI();
+  play(false); refreshUI();
 }
 
 /* ---------- Quiz ---------- */
 const isQuiz = () => $('appMode').value === 'quiz';
-const quizTotal = () => $('quizCount').value === 'auto' ? (hard() ? 15 : 30) : +$('quizCount').value;
+const quizTotal = () => $('quizCount').value === 'auto' ? ({ degree: 30, func: 20 }[type()] ?? (hard() ? 15 : 30)) : +$('quizCount').value;
+const ansLabel = (t, v) => t === 'chord' ? (v === 'maj' ? '大三' : '小三') : t === 'degree' ? `${DEG[v]}（${SOLF[v]}）` : ROMAN[v];
+function setLabel() {
+  if (type() === 'degree') return '音级 ' + $('degPool').selectedOptions[0].text;
+  if (type() === 'func') return '和弦级数 ' + $('funcPool').selectedOptions[0].text;
+  return hard() ? '孤立和弦 高' : '孤立和弦 低';
+}
 const quizReplays = () => $('quizReplays').value === 'inf' ? Infinity : +$('quizReplays').value;
 const fmtTime = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 function startQuiz() {
   $('result').classList.add('hidden');
-  quiz = { total: quizTotal(), results: [], start: performance.now(), hard: hard(), wide: useWide(), inv: useInversions(),
-           home: +$('homeOct').value, timer: setInterval(refreshUI, 250) };
+  keyState = { key: null, n: 0 };              // 每轮从新调开始，第一题必播终止式
+  quiz = { total: quizTotal(), results: [], start: performance.now(), hard: hard(), wide: useWide() && !isFn(), inv: useInversions(),
+           home: +$('homeOct').value, type: type(), label: setLabel(), answers: answerSet(), timer: setInterval(refreshUI, 250) };
   nextQuizQuestion();
 }
 function nextQuizQuestion() {
-  q = makeQuestion(); answered = false; pick = { quality:null, root:null };
+  q = makeAny(); answered = false; pick = { ans:null, root:null };
   quiz.replaysLeft = quizReplays(); quiz.qStart = performance.now();
-  $('msg').textContent = ''; clearKeys(); refreshUI(); play(q.notes);
+  $('msg').textContent = ''; clearKeys(); refreshUI(); play(q.cad);
 }
 function recordQuiz(qOK, rOK) {
   quiz.results.push({ q, pick: { ...pick }, qOK, rOK, ok: qOK && rOK, ms: performance.now() - quiz.qStart,
@@ -345,7 +473,7 @@ function finishQuiz() {
   quiz = null; q = null; answered = false; clearKeys(); $('msg').textContent = '';
   const ok = rs.filter(r => r.ok).length, avg = rs.reduce((a, r) => a + r.ms, 0) / rs.length;
   const hist = JSON.parse(localStorage.getItem('chordQuizHist') || '[]');
-  hist.unshift({ at: new Date().toLocaleString('zh-CN', { hour12: false }), level: z.hard ? '高' : '低', n: rs.length, ok, ms: total });
+  hist.unshift({ at: new Date().toLocaleString('zh-CN', { hour12: false }), level: z.label, n: rs.length, ok, ms: total });
   localStorage.setItem('chordQuizHist', JSON.stringify(hist.slice(0, 20)));
 
   const pct = (a, b) => b ? (100 * a / b).toFixed(0) + '%' : '–';
@@ -354,22 +482,25 @@ function finishQuiz() {
     const n = sub.length, k = sub.filter(okf).length, t = n ? sub.reduce((a, r) => a + r.ms, 0) / n : 0;
     return `<tr><td>${label}</td><td>${k}/${n}</td><td>${pct(k, n)}</td><td>${n ? sec(t) : '–'}</td></tr>`;
   };
-  let tbl = row('大三和弦', rs.filter(r => r.q.quality === 'maj'), r => r.qOK) + row('小三和弦', rs.filter(r => r.q.quality === 'min'), r => r.qOK);
+  let tbl = z.answers.map(a => row(z.type === 'chord' ? a.text + '和弦' : a.text, rs.filter(r => r.q.answer === a.v), r => r.qOK)).join('');
   if (z.hard) tbl += row('根音', rs, r => r.rOK);
   if (z.inv) ['原位', '第一转位', '第二转位'].forEach((nm, i) => tbl += row(nm, rs.filter(r => r.q.inv === i)));
   if (z.wide) { tbl += row(`常见八度 C${z.home}`, rs.filter(r => r.q.oct === z.home)); tbl += row('常见八度之外', rs.filter(r => r.q.oct !== z.home)); }
 
-  const qn = r => `${rootSpelling(r.q)} ${r.q.quality === 'maj' ? '大三' : '小三'}（${['原位', '第一转位', '第二转位'][r.q.inv]}，${spellChord(r.q)}）`;
-  const an = r => (r.pick.quality === 'maj' ? '大三' : '小三') + (z.hard ? '，根音 ' + NAMES[r.pick.root] : '');
+  const INV = ['原位', '第一转位', '第二转位'];
+  const qn = r => r.q.kind === 'degree' ? `${keyName(r.q.key)} · ${ansLabel('degree', r.q.answer)}，${spellChord(r.q)}`
+    : r.q.kind === 'func' ? `${keyName(r.q.key)} · ${ROMAN[r.q.idx]}（${INV[r.q.inv]}，${spellChord(r.q)}）`
+    : `${rootSpelling(r.q)} ${r.q.quality === 'maj' ? '大三' : '小三'}（${INV[r.q.inv]}，${spellChord(r.q)}）`;
+  const an = r => ansLabel(z.type, r.pick.ans) + (z.hard ? '，根音 ' + NAMES[r.pick.root] : '');
   const wrong = rs.map((r, i) => [r, i]).filter(([r]) => !r.ok)
     .map(([r, i]) => `<tr><td>${i + 1}</td><td>${qn(r)}</td><td class="bad">${an(r)}</td><td>${sec(r.ms)}</td><td>${r.replays}</td></tr>`).join('');
 
-  $('result').innerHTML = `<h2>Quiz 结果（${z.hard ? '高' : '低'}难度，${rs.length} 题）</h2>
+  $('result').innerHTML = `<h2>Quiz 结果（${z.label}，${rs.length} 题）</h2>
     <div><span class="big-num ${ok === rs.length ? 'ok' : ''}">${ok}/${rs.length}（${pct(ok, rs.length)}）</span>
     <span class="big-num">${fmtTime(total)}</span><span class="hint">平均每题 ${sec(avg)}（从开始播放计到作答）</span></div>
     <table><tr><th>分类</th><th>正确</th><th>正确率</th><th>平均用时</th></tr>${tbl}</table>
     ${wrong ? `<b>错题</b><table><tr><th>#</th><th>题目</th><th>你的回答</th><th>用时</th><th>重播</th></tr>${wrong}</table>` : '<p class="ok">全对。</p>'}
-    <b>最近记录</b><table><tr><th>时间</th><th>难度</th><th>成绩</th><th>用时</th></tr>${
+    <b>最近记录</b><table><tr><th>时间</th><th>题型</th><th>成绩</th><th>用时</th></tr>${
       hist.slice(0, 5).map(h => `<tr><td>${h.at}</td><td>${h.level}</td><td>${h.ok}/${h.n}</td><td>${fmtTime(h.ms)}</td></tr>`).join('')}</table>
     <button class="primary big" onclick="startQuiz()">再来一轮 <kbd>Enter</kbd></button>`;
   $('result').classList.remove('hidden');
@@ -377,11 +508,11 @@ function finishQuiz() {
 }
 
 /* ---------- 作答 ---------- */
-const hard = () => $('level').value === 'hard';
+const hard = () => type() === 'chord' && $('level').value === 'hard';
 
-function chooseQuality(qual) {
+function chooseAnswer(v) {
   if (!q || answered) return;
-  pick.quality = qual;
+  pick.ans = v;
   if (hard()) refreshUI(); else judge();
 }
 function choosePitch(note, sound = true) {
@@ -394,24 +525,33 @@ function choosePitch(note, sound = true) {
 }
 function judge() {
   if (!q || answered) return;
-  if (hard() && (pick.quality === null || pick.root === null)) return;
+  if (hard() && (pick.ans === null || pick.root === null)) return;
   answered = true;
-  const qOK = pick.quality === q.quality;
+  const qOK = pick.ans === q.answer;
   const rOK = !hard() || pick.root === q.root;
   const ok = qOK && rOK;
   if (quiz) return recordQuiz(qOK, rOK);       // Quiz：不显示对错，不计入练习统计
   stats.all++; if (ok) { stats.ok++; stats.streak++; } else stats.streak = 0;
   localStorage.setItem('chordStats', JSON.stringify(stats));
 
-  const qName = q.quality === 'maj' ? '大三' : '小三';
   const invName = ['原位', '第一转位', '第二转位'][q.inv];
-  const rootNote = q.notes.find(n => n % 12 === q.root);
-  let detail = `答案：${rootSpelling(q)} ${qName}（${invName}，根音在 ${spellNote(q, rootNote)}，和弦 ${spellChord(q)}）。`;
-  if (hard()) detail += ` 性质${qOK ? '✓' : '✗'}　根音${rOK ? '✓' : '✗（你选了 ' + NAMES[pick.root] + '）'}`;
+  let detail;
+  if (q.kind === 'degree') {
+    detail = `答案：${ansLabel('degree', q.answer)}，${keyName(q.key)}中是 ${spellChord(q)}。解决：${resolutionText(q)}`;
+  } else if (q.kind === 'func') {
+    detail = `答案：${ROMAN[q.idx]}（${invName}，${keyName(q.key)}中是 ${spellChord(q)}）。解决：${resolutionText(q)}`;
+  } else {
+    const rootNote = q.notes.find(n => n % 12 === q.root);
+    detail = `答案：${rootSpelling(q)} ${q.quality === 'maj' ? '大三' : '小三'}（${invName}，根音在 ${spellNote(q, rootNote)}，和弦 ${spellChord(q)}）。`;
+    if (hard()) detail += ` 性质${qOK ? '✓' : '✗'}　根音${rOK ? '✓' : '✗（你选了 ' + NAMES[pick.root] + '）'}`;
+  }
+  if (!ok && q.kind !== 'chord') detail += `　你答了 ${ansLabel(q.kind, pick.ans)}`;
   $('msg').innerHTML = `<span class="${ok ? 'ok' : 'bad'}">${ok ? '正确' : '错误'}</span>　${detail}`;
 
   clearKeys();
-  q.notes.forEach(n => keyEl(n)?.classList.add(n % 12 === q.root ? 'root' : 'chord'));
+  if (q.kind === 'degree') { keyEl(q.notes[0])?.classList.add('chord'); keyEl(q.tonic + RESOLVE[q.deg].at(-1))?.classList.add('root'); }
+  else q.notes.forEach(n => keyEl(n)?.classList.add(n % 12 === q.root ? 'root' : 'chord'));
+  if (q.kind !== 'chord') playResolution();
   if (hard() && !rOK) document.querySelectorAll('.key').forEach(k => { if (+k.dataset.note % 12 === pick.root && !q.notes.includes(+k.dataset.note)) k.classList.add('wrong'); });
   refreshUI();
 }
@@ -430,17 +570,23 @@ function refreshUI() {
   for (const id of [...CFG, 'output']) $(id).disabled = !!quiz;   // Quiz 中锁定设置
   $('pianoHint').textContent = quizMode
     ? 'Quiz：点琴键只选中、不发声；答完不显示对错，自动进入下一题，结束后出报告。外接 MIDI 键盘若直连 Logic，按键仍会发声，网页无法拦截。'
+    : isFn() ? '点击琴键会通过当前输出发声，可用来试音。答完播放解决进行：音级级进到主音，和弦接 I。'
     : '点击琴键会通过当前输出发声，可用来试音。根音按音名判定，任意八度都算对。';
-  $('btnMaj').disabled = $('btnMin').disabled = !active;
-  $('btnMaj').classList.toggle('chosen', h && pick.quality === 'maj');
-  $('btnMin').classList.toggle('chosen', h && pick.quality === 'min');
+  document.querySelectorAll('#answers button').forEach(b => {
+    b.disabled = !active; b.classList.toggle('chosen', h && pick.ans === b.dataset.v);
+  });
+  const t = type();
+  const vis = { forChord: t === 'chord', forFn: t !== 'chord', forDegree: t === 'degree', forFunc: t === 'func', notDegree: t !== 'degree' };
+  for (const [cls, show] of Object.entries(vis)) document.querySelectorAll('.' + cls).forEach(e => e.classList.toggle('hidden', !show));
+  $('btnCad').disabled = !isFn() || (q?.key ?? keyState.key) === null;
+  $('keyInfo').textContent = isFn() && q ? keyName(q.key) : '';
   $('rootPick').classList.toggle('hidden', !h);
   $('btnSubmit').classList.toggle('hidden', !h);
-  $('btnSubmit').disabled = !(active && pick.quality !== null && pick.root !== null);
+  $('btnSubmit').disabled = !(active && pick.ans !== null && pick.root !== null);
   $('rootName').textContent = pick.root === null ? '（点钢琴键或在 MIDI 键盘上弹）' : NAMES[pick.root];
   $('btnNew').classList.toggle('hidden', !!quiz);
   $('btnNew').innerHTML = quizMode ? `开始 Quiz（${quizTotal()} 题） <kbd>Enter</kbd>`
-    : (q && !answered ? '换一题' : (q ? '下一题' : '出题')) + ' <kbd>' + (h && q && !answered ? 'N' : 'Enter') + '</kbd>';
+    : (q && !answered ? '换一题' : (q ? '下一题' : '出题')) + ' <kbd>' + (q && !answered ? 'N' : 'Enter') + '</kbd>';
   document.querySelectorAll('.wideOnly').forEach(e => e.classList.toggle('hidden', !useWide()));
   $('stayVal').textContent = $('stay').value + '%';
   $('dist').textContent = '根音八度分布（越界的和弦会被剔除，边缘八度实际比例略低）：' +
@@ -465,26 +611,44 @@ function buildPiano() {
   }
 }
 const keyEl = n => document.querySelector(`.key[data-note="${n}"]`);
+function answerSet() {
+  const t = type();
+  if (t === 'chord') return [{ v: 'maj', text: '大三', key: '1' }, { v: 'min', text: '小三', key: '2' }];
+  if (t === 'degree') return degPool().map(s => ({ v: String(s), text: DEG[s], sub: SOLF[s], key: DEG_KEY[s] }));
+  return funcPool().map(i => ({ v: String(i), text: ROMAN[i], key: String(i + 1) }));
+}
+function buildAnswers() {
+  $('answers').innerHTML = '';
+  for (const a of answerSet()) {
+    const b = document.createElement('button');
+    b.className = 'big'; b.dataset.v = a.v; b.disabled = true;
+    b.innerHTML = `${a.text}${a.sub ? ` <small class="hint">${a.sub}</small>` : ''} <kbd>${a.key.toUpperCase()}</kbd>`;
+    b.onclick = () => chooseAnswer(a.v);
+    $('answers').appendChild(b);
+  }
+}
 const clearKeys = () => document.querySelectorAll('.key').forEach(k => k.classList.remove('sel', 'chord', 'root', 'wrong'));
 
 $('output').onchange = pickOutput;
 const resetQ = () => { q = null; answered = false; clearKeys(); $('msg').textContent = ''; $('result').classList.add('hidden'); refreshUI(); };
 $('level').onchange = resetQ;
 $('appMode').onchange = resetQ;
+for (const id of ['qtype', 'degPool', 'funcPool', 'keyMode']) $(id).addEventListener('change', () => { keyState = { key: null, n: 0 }; buildAnswers(); resetQ(); });
 $('btnNew').onclick = () => isQuiz() ? startQuiz() : newQuestion();
 $('btnReplay').onclick = replay;
+$('btnCad').onclick = playCadence;
 $('btnAbort').onclick = abortQuiz;
-$('btnMaj').onclick = () => chooseQuality('maj');
-$('btnMin').onclick = () => chooseQuality('min');
 $('btnSubmit').onclick = judge;
 $('btnReset').onclick = () => { stats = { ok:0, all:0, streak:0 }; localStorage.setItem('chordStats', JSON.stringify(stats)); refreshUI(); };
 
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
   const k = e.key;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const ans = answerSet().find(a => a.key === k.toLowerCase());
   if (k === ' ') { e.preventDefault(); replay(); }
-  else if (k === '1') chooseQuality('maj');
-  else if (k === '2') chooseQuality('min');
+  else if (ans) chooseAnswer(ans.v);
+  else if (k === 'c' || k === 'C') playCadence();
   else if (k === 'n' || k === 'N') newQuestion();
   else if (k === 'Enter') {
     e.preventDefault();
@@ -495,7 +659,8 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('beforeunload', allOff);
 
-const CFG = ['appMode', 'quizCount', 'quizReplays', 'mode', 'level', 'inversion', 'range', 'homeOct', 'stay', 'span'];
+const CFG = ['qtype', 'appMode', 'quizCount', 'quizReplays', 'mode', 'level', 'inversion', 'range', 'homeOct', 'stay', 'span',
+             'keyMode', 'cadence', 'degPool', 'funcPool'];
 const saved = JSON.parse(localStorage.getItem('chordCfg') || '{}');
 for (const id of CFG) if (saved[id] !== undefined) $(id).value = saved[id];
 for (const id of CFG) $(id).addEventListener(id === 'stay' ? 'input' : 'change', () => {
@@ -505,7 +670,7 @@ for (const id of CFG) $(id).addEventListener(id === 'stay' ? 'input' : 'change',
 // 改完设置后交还焦点，否则 Enter/Space 快捷键会被下拉框或滑块吃掉
 for (const id of [...CFG, 'output']) $(id).addEventListener('change', e => e.target.blur());
 
-buildPiano(); refreshUI(); initMIDI();
+buildPiano(); buildAnswers(); refreshUI(); initMIDI();
 </script>
 </body>
 </html>
